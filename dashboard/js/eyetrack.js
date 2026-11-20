@@ -215,12 +215,21 @@
 
   /* ── WebcamTracker ────────────────────────────────────────── */
   class WebcamTracker {
-    constructor(video, model) { this.video = video; this.model = model; this.state = 'off'; this.error = null; this.lastTime = -1; this.delegate = null; }
+    constructor(video, model) { this.video = video; this.model = model; this.state = 'off'; this.error = null; this.lastTime = -1; this.delegate = null; this.onProgress = null; }
 
     async start() {
       this.state = 'loading'; this.error = null;
       try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser has no camera API (needs https:// or localhost).');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser has no camera API (needs https:// or http://localhost — not 127.0.0.1 or a LAN address).');
+
+        // Ask for the camera FIRST, while the click's user activation is still fresh.
+        // Safari refuses getUserMedia (no prompt, NotAllowedError) once a gesture has
+        // expired, and the model download below can take several seconds.
+        this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
+        this.video.srcObject = this.stream;
+        await this.video.play();
+        if (this.onProgress) this.onProgress('Camera on — loading face-landmark model…');
+
         const vision = await import(`${MP_BASE}/vision_bundle.mjs`);
         const { FaceLandmarker, FilesetResolver } = vision;
         const fileset = await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
@@ -230,10 +239,6 @@
         });
         try { this.landmarker = await make('GPU'); this.delegate = 'GPU'; }
         catch (_) { this.landmarker = await make('CPU'); this.delegate = 'CPU'; }
-
-        this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
-        this.video.srcObject = this.stream;
-        await this.video.play();
         this.model.reset();
         this.state = 'live';
       } catch (err) {

@@ -122,14 +122,15 @@
       buildHazardButtons();
       return;
     }
-    eye.mode = 'loading'; setEyeStatus('loading', 'LOADING'); eyeOverlay('Loading face-landmark model and requesting camera…');
+    eye.mode = 'loading'; setEyeStatus('loading', 'LOADING'); eyeOverlay('Requesting camera… (allow it in the browser prompt)');
+    eye.tracker.onProgress = msg => { if (eye.mode === 'loading') eyeOverlay(msg); };
     try {
       await eye.tracker.start();
       eye.mode = 'live'; setEyeStatus('live', `LIVE · ${eye.tracker.delegate}`); eyeOverlay('');
       monitor.log(`Webcam eye tracking live (MediaPipe FaceLandmarker, ${eye.tracker.delegate})`, 0);
     } catch (err) {
       eye.mode = 'synthetic'; setEyeStatus('error', 'CAMERA ERROR');
-      eyeOverlay(`Could not start webcam eye tracking: ${eye.tracker.error}. Falling back to the synthetic eye model.`);
+      eyeOverlay(`Could not start webcam eye tracking: ${eye.tracker.error}. Falling back to the synthetic eye model.${/NotAllowed|Permission|denied/i.test(eye.tracker.error) ? ' Check the camera permission for this site (Safari: Settings → Websites → Camera; or the camera icon in the address bar) and press Start webcam again.' : ''}`);
       setTimeout(() => { if (eye.mode === 'synthetic') { setEyeStatus('synthetic', 'SYNTHETIC'); eyeOverlay(''); } }, 6000);
       monitor.log(`Webcam unavailable (${eye.tracker.error})`, 0);
     }
