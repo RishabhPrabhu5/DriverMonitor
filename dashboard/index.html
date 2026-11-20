@@ -4,9 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Driver Monitor Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
@@ -17,20 +21,36 @@
         <span>Iteration</span>
         <select id="iteration-select" aria-label="Sensor iteration"></select>
       </label>
+      <label class="field">
+        <span>Sim speed</span>
+        <select id="timescale-select" aria-label="Simulation time scale">
+          <option value="1">×1</option>
+          <option value="2" selected>×2</option>
+          <option value="4">×4</option>
+        </select>
+      </label>
+      <button id="demo-btn" class="btn btn-primary" type="button">▶ Play demo</button>
       <button id="mute-btn" class="btn btn-ghost" type="button" aria-pressed="false">🔊 Sound on</button>
     </div>
   </header>
 
   <main>
     <!-- ───────────── Instrument cluster ───────────── -->
-    <section class="cluster" aria-label="Instrument cluster">
+    <section class="cluster" id="cluster" data-level="0" aria-label="Instrument cluster">
       <div class="gauge-wrap">
         <svg id="speedo" class="gauge" role="img" aria-label="Speedometer"></svg>
       </div>
 
       <div class="cluster-center">
         <div id="alert-card" class="alert-card level-0" role="status" aria-live="assertive">
-          <div id="alert-icon" class="alert-icon" aria-hidden="true"></div>
+          <div class="attention-ring" aria-hidden="true">
+            <svg viewBox="0 0 100 100">
+              <circle class="ring-track" cx="50" cy="50" r="44"/>
+              <circle id="attention-arc" class="ring-arc" cx="50" cy="50" r="44"/>
+            </svg>
+            <div id="alert-icon" class="alert-icon"></div>
+            <div class="attention-score"><span id="attention-val">100</span><small>ATTN</small></div>
+          </div>
           <div class="alert-text">
             <div id="alert-title" class="alert-title">Driver attentive</div>
             <div id="alert-detail" class="alert-detail">Monitoring idle — vehicle parked</div>
@@ -49,6 +69,7 @@
           <span class="telltale" id="tt-auto" title="Driving automation engaged">AUTO</span>
           <span class="telltale" id="tt-hands" title="Hands on wheel">🖐 HANDS</span>
           <span class="telltale" id="tt-eyes" title="Eye sensor">👁 EYES</span>
+          <span class="telltale" id="tt-cam" title="Live camera tracking">● CAM</span>
           <span class="telltale" id="tt-seat" title="Seat vibration">💺 SEAT</span>
           <span class="telltale" id="tt-hazard" title="Hazard lights">⚠ HAZARD</span>
           <span class="telltale" id="tt-fuel" title="Low fuel">⛽ LOW</span>
@@ -63,10 +84,56 @@
     <!-- ───────────── Panels ───────────── -->
     <section class="panels">
 
+      <!-- Eye tracking -->
+      <article class="panel panel-eye" id="panel-eye">
+        <div class="panel-head">
+          <h2>Eye tracking</h2>
+          <span class="live-pill" id="eye-status" data-state="synthetic"><i></i><span id="eye-status-text">SYNTHETIC</span></span>
+        </div>
+        <div class="eye-stage" id="eye-stage">
+          <video id="eye-video" playsinline muted autoplay></video>
+          <canvas id="eye-canvas" width="640" height="360"></canvas>
+          <span class="hud-corner tl"></span><span class="hud-corner tr"></span><span class="hud-corner bl"></span><span class="hud-corner br"></span>
+          <div class="eye-readout">
+            <span id="eye-zone">Eyes on road</span>
+            <span id="eye-fps" class="dim">— fps</span>
+          </div>
+          <div class="eye-overlay" id="eye-overlay" hidden><span id="eye-overlay-text"></span></div>
+        </div>
+
+        <div class="eye-metrics">
+          <div class="eye-bars">
+            <div class="eye-bar"><label>Left lid</label><div class="bar"><i id="bar-l"></i><b id="bar-l-th"></b></div><output id="bar-l-val">1.00</output></div>
+            <div class="eye-bar"><label>Right lid</label><div class="bar"><i id="bar-r"></i><b id="bar-r-th"></b></div><output id="bar-r-val">1.00</output></div>
+            <div class="eye-stat-row">
+              <div class="eye-stat"><span class="metric-label">PERCLOS</span><span class="metric-value" id="eye-perclos">0%</span><span class="metric-sub">lids closed · 60 s</span></div>
+              <div class="eye-stat"><span class="metric-label">Blinks</span><span class="metric-value" id="eye-blinks">0</span><span class="metric-sub">per minute</span></div>
+              <div class="eye-stat"><span class="metric-label">Head</span><span class="metric-value small" id="eye-head">0° / 0°</span><span class="metric-sub">yaw / pitch</span></div>
+            </div>
+          </div>
+          <div class="gaze-map" id="gaze-map" aria-label="Gaze zone map">
+            <div class="gz gz-up">rear mirror</div>
+            <div class="gz gz-left">L mirror</div>
+            <div class="gz gz-road">road</div>
+            <div class="gz gz-right">R mirror</div>
+            <div class="gz gz-down">phone / infotainment</div>
+            <span class="gaze-dot" id="gaze-dot"></span>
+            <span class="gaze-trail" id="gaze-trail"></span>
+          </div>
+        </div>
+
+        <div class="btn-row eye-controls">
+          <button id="cam-btn" class="btn" type="button">📷 Start webcam</button>
+          <button id="calib-btn" class="btn btn-ghost" type="button" disabled>⌖ Recalibrate</button>
+          <label class="toggle-row inline"><input type="checkbox" id="eye-feed" checked><span>Feed eye signals into monitor</span></label>
+        </div>
+        <p class="hint" id="eye-hint">Face landmarks run entirely in your browser; no frames leave the device. Look straight ahead for the first second so the model can calibrate.</p>
+      </article>
+
       <!-- Sensor status -->
       <article class="panel" id="panel-sensors">
         <h2>Sensor inputs</h2>
-        <p class="hint">What the selected iteration can actually sense. Greyed sensors are not installed in this iteration, so the signal is invisible to the monitor.</p>
+        <p class="hint">What the selected iteration can actually sense. Greyed sensors are not installed, so the signal is invisible to the monitor.</p>
         <ul class="sensor-list" id="sensor-list"></ul>
       </article>
 
@@ -101,7 +168,7 @@
       </article>
 
       <!-- Iteration details -->
-      <article class="panel" id="panel-iteration">
+      <article class="panel panel-tall" id="panel-iteration">
         <h2 id="iter-name">Iteration</h2>
         <p id="iter-summary" class="hint"></p>
         <div class="metric-row">
@@ -139,10 +206,12 @@
   <div id="emergency-banner" class="emergency-banner" hidden>
     <strong>🚨 Emergency call placed.</strong> Vehicle stopped on shoulder, hazards on, location shared with 911 dispatcher. Cabin audio open.
   </div>
+  <div id="demo-caption" class="demo-caption" hidden><span class="demo-tag">DEMO</span><span id="demo-caption-text"></span></div>
 
   <script src="js/iterations.js"></script>
   <script src="js/gauges.js"></script>
   <script src="js/monitor.js"></script>
+  <script src="js/eyetrack.js"></script>
   <script src="js/tests.js"></script>
   <script src="js/app.js"></script>
 </body>
