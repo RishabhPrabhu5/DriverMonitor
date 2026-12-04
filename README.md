@@ -170,4 +170,4 @@ DriverMonitor/
 
 ## Team
 
-Built by [@RishabhPrabhu5](https://github.com/RishabhPrabhu5), [@anu-kap](https://github.com/anu-kap) and [@yushkumar524](https://github.com/yushkumar524) for an engineering ethics course project on driver monitoring in supervised autonomous vehicles.
+Built by [@RishabhPrabhu5](https://github.com/RishabhPrabhu5), [@anu-kap](https://github.com/anu-kap), [@yushkumar524](https://github.com/yushkumar524) and [@lakrage](https://github.com/lakrage) for an engineering ethics course project on driver monitoring in supervised autonomous vehicles.
